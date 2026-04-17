@@ -1,0 +1,307 @@
+{% extends "base.html" %}
+
+{% block title %}Analytics - Secure File Encryption{% endblock %}
+
+{% block content %}
+<div class="dashboard">
+    <div class="dashboard-header">
+        <h2>📈 Analytics & Statistics</h2>
+        <p style="color: var(--gray-600); margin-top: 0.5rem;">Monitor your files and storage usage</p>
+    </div>
+
+    <!-- Stats Cards -->
+    <div class="stats-grid">
+        <div class="stat-card">
+            <div class="stat-icon">📁</div>
+            <div class="stat-label">Total Files</div>
+            <div class="stat-value">{{ total_files }}</div>
+            <div class="stat-trend">You have encrypted {{ total_files }} file(s)</div>
+        </div>
+
+        <div class="stat-card">
+            <div class="stat-icon">💾</div>
+            <div class="stat-label">Total Storage</div>
+            <div class="stat-value" id="totalStorageValue">0 MB</div>
+            <div class="stat-trend" id="storageInfo"></div>
+        </div>
+
+        <div class="stat-card">
+            <div class="stat-icon">👥</div>
+            <div class="stat-label">Files Shared</div>
+            <div class="stat-value">{{ shared_count }}</div>
+            <div class="stat-trend">Shared with {{ shared_count }} recipient(s)</div>
+        </div>
+
+        <div class="stat-card">
+            <div class="stat-icon">📊</div>
+            <div class="stat-label">Usage Rate</div>
+            <div class="stat-value" id="usageRate">0%</div>
+            <div class="stat-trend">Out of 100 GB limit</div>
+        </div>
+    </div>
+
+    <!-- Charts -->
+    <div class="charts-grid">
+        <!-- File Type Distribution -->
+        <div class="chart-card">
+            <h3 class="chart-title">📂 File Type Distribution</h3>
+            <div class="chart-container">
+                <canvas id="fileTypesChart"></canvas>
+            </div>
+        </div>
+
+        <!-- Storage Over Time -->
+        <div class="chart-card">
+            <h3 class="chart-title">📈 Storage Over Time</h3>
+            <div class="chart-container">
+                <canvas id="storageChart"></canvas>
+            </div>
+        </div>
+
+        <!-- File Size Distribution -->
+        <div class="chart-card">
+            <h3 class="chart-title">📊 File Size Distribution</h3>
+            <div class="chart-container">
+                <canvas id="sizeChart"></canvas>
+            </div>
+        </div>
+
+        <!-- Upload Frequency -->
+        <div class="chart-card">
+            <h3 class="chart-title">🚀 Upload Activity (Last 7 Days)</h3>
+            <div class="chart-container">
+                <canvas id="activityChart"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@3.9.1/dist/chart.min.js"></script>
+<script>
+// Initialize variables
+const fileTypes = {{ file_types|safe }};
+const monthlyData = {{ monthly_data|safe }};
+let filesDistribution = {};
+let uploadFrequency = {};
+
+// Calculate storage
+const totalSize = Object.values(monthlyData).reduce((a, b) => a + b, 0);
+const totalSizeMB = (totalSize / (1024 * 1024)).toFixed(2);
+const usagePercent = ((totalSize / (100 * 1024 * 1024 * 1024)) * 100).toFixed(2);
+
+document.getElementById('totalStorageValue').textContent = totalSizeMB + ' MB';
+document.getElementById('storageInfo').textContent = usagePercent + '% used • ' + totalSizeMB + ' MB of 100 GB';
+document.getElementById('usageRate').textContent = usagePercent + '%';
+
+// Fetch analytics data
+fetch('/api/analytics-data')
+    .then(response => response.json())
+    .then(data => {
+        filesDistribution = data.size_ranges;
+        uploadFrequency = data.upload_frequency;
+        initializeCharts();
+    })
+    .catch(error => {
+        console.error('Error fetching analytics data:', error);
+        initializeCharts();
+    });
+
+function initializeCharts() {
+    // Chart.js color palette
+    const colors = ['#2563eb', '#8b5cf6', '#ec4899', '#f59e0b', '#10b981', '#06b6d4', '#ef4444'];
+
+    // File Types Chart
+    const fileTypeCtx = document.getElementById('fileTypesChart').getContext('2d');
+    new Chart(fileTypeCtx, {
+        type: 'doughnut',
+        data: {
+            labels: Object.keys(fileTypes),
+            datasets: [{
+                data: Object.values(fileTypes),
+                backgroundColor: colors,
+                borderColor: '#ffffff',
+                borderWidth: 2
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: {
+                    position: 'bottom',
+                    labels: {
+                        font: { size: 12, weight: '500' },
+                        padding: 15,
+                        color: '#4b5563'
+                    }
+                }
+            }
+        }
+    });
+
+    // Storage Over Time Chart
+    const storageCtx = document.getElementById('storageChart').getContext('2d');
+    new Chart(storageCtx, {
+        type: 'line',
+        data: {
+            labels: Object.keys(monthlyData),
+            datasets: [{
+                label: 'Storage Used (MB)',
+                data: Object.values(monthlyData).map(b => (b / (1024 * 1024)).toFixed(2)),
+                borderColor: '#2563eb',
+                backgroundColor: 'rgba(37, 99, 235, 0.1)',
+                borderWidth: 3,
+                fill: true,
+                tension: 0.4,
+                pointBackgroundColor: '#2563eb',
+                pointBorderColor: '#ffffff',
+                pointBorderWidth: 2,
+                pointRadius: 5,
+                pointHoverRadius: 7
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: {
+                    labels: {
+                        font: { size: 12, weight: '500' },
+                        color: '#4b5563'
+                    }
+                }
+            },
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    ticks: {
+                        color: '#4b5563',
+                        font: { size: 11 }
+                    },
+                    grid: {
+                        color: '#e5e7eb'
+                    }
+                },
+                x: {
+                    ticks: {
+                        color: '#4b5563',
+                        font: { size: 11 }
+                    },
+                    grid: {
+                        display: false
+                    }
+                }
+            }
+        }
+    });
+
+    // File Size Distribution Chart
+    const sizeCtx = document.getElementById('sizeChart').getContext('2d');
+    new Chart(sizeCtx, {
+        type: 'bar',
+        data: {
+            labels: Object.keys(filesDistribution),
+            datasets: [{
+                label: 'Number of Files',
+                data: Object.values(filesDistribution),
+                backgroundColor: [
+                    'rgba(37, 99, 235, 0.8)',
+                    'rgba(139, 92, 246, 0.8)',
+                    'rgba(236, 72, 153, 0.8)',
+                    'rgba(245, 158, 11, 0.8)',
+                    'rgba(16, 185, 129, 0.8)'
+                ],
+                borderColor: colors,
+                borderWidth: 2,
+                borderRadius: 6
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: {
+                    labels: {
+                        font: { size: 12, weight: '500' },
+                        color: '#4b5563'
+                    }
+                }
+            },
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    ticks: {
+                        color: '#4b5563',
+                        font: { size: 11 },
+                        stepSize: 1
+                    },
+                    grid: {
+                        color: '#e5e7eb'
+                    }
+                },
+                x: {
+                    ticks: {
+                        color: '#4b5563',
+                        font: { size: 11 }
+                    },
+                    grid: {
+                        display: false
+                    }
+                }
+            }
+        }
+    });
+
+    // Upload Frequency Chart
+    const activityCtx = document.getElementById('activityChart').getContext('2d');
+    new Chart(activityCtx, {
+        type: 'bar',
+        data: {
+            labels: Object.keys(uploadFrequency),
+            datasets: [{
+                label: 'Uploads',
+                data: Object.values(uploadFrequency),
+                backgroundColor: 'rgba(16, 185, 129, 0.8)',
+                borderColor: '#10b981',
+                borderWidth: 2,
+                borderRadius: 6
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: {
+                    labels: {
+                        font: { size: 12, weight: '500' },
+                        color: '#4b5563'
+                    }
+                }
+            },
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    ticks: {
+                        color: '#4b5563',
+                        font: { size: 11 },
+                        stepSize: 1
+                    },
+                    grid: {
+                        color: '#e5e7eb'
+                    }
+                },
+                x: {
+                    ticks: {
+                        color: '#4b5563',
+                        font: { size: 11 }
+                    },
+                    grid: {
+                        display: false
+                    }
+                }
+            }
+        }
+    });
+}
+</script>
+{% endblock %}

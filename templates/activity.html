@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+
+{% block title %}Activity Log - Secure File Encryption{% endblock %}
+
+{% block content %}
+<div class="dashboard">
+    <div class="dashboard-header">
+        <h2>⏱️ Activity Log</h2>
+        <p style="color: var(--gray-600); margin-top: 0.5rem;">Recent actions and file operations</p>
+    </div>
+
+    <div class="files-section">
+        <h3>📋 Recent File Activities</h3>
+        {% if user_files or shared_activity %}
+            <div class="activity-list">
+                {% for file in user_files %}
+                    <div class="activity-item">
+                        <div class="activity-icon">📤</div>
+                        <div class="activity-content">
+                            <div class="activity-title">File Uploaded</div>
+                            <div class="activity-description">{{ file.original_filename }} ({{ "%.2f"|format(file.file_size / 1024) }} KB)</div>
+                            <div class="activity-time">{{ file.created_at.strftime('%B %d, %Y at %H:%M:%S') }}</div>
+                        </div>
+                        <div style="display: flex; gap: 0.5rem; align-items: center;">
+                            <a href="{{ url_for('download', file_id=file.id) }}" class="btn btn-download">📥 Download</a>
+                        </div>
+                    </div>
+                {% endfor %}
+
+                {% for share in shared_activity %}
+                    <div class="activity-item" style="border-left-color: var(--info-color);">
+                        <div class="activity-icon">👥</div>
+                        <div class="activity-content">
+                            <div class="activity-title">File Shared</div>
+                            <div class="activity-description">Received access to {{ share.file.original_filename }}</div>
+                            <div class="activity-time">{{ share.shared_at.strftime('%B %d, %Y at %H:%M:%S') }}</div>
+                        </div>
+                        <div style="display: flex; gap: 0.5rem; align-items: center;">
+                            <span style="background: var(--info-color); color: white; padding: 0.25rem 0.75rem; border-radius: 6px; font-size: 0.85rem;">{{ share.access_level }}</span>
+                        </div>
+                    </div>
+                {% endfor %}
+            </div>
+        {% else %}
+            <p class="empty-message">📭 No activities yet. Start uploading or sharing files!</p>
+        {% endif %}
+    </div>
+
+    <!-- Activity Stats -->
+    <div class="files-section">
+        <h3>📊 Activity Summary</h3>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1.5rem;">
+            <div style="text-align: center; padding: 1.5rem; background: linear-gradient(135deg, #e0e7ff 0%, #f0f9ff 100%); border-radius: 8px; border-left: 4px solid var(--primary-color);">
+                <div style="font-size: 2.5rem; color: var(--primary-color); font-weight: 700; margin-bottom: 0.5rem;">{{ user_files|length }}</div>
+                <p style="color: var(--gray-600); font-size: 0.95rem;">Files Uploaded</p>
+            </div>
+            <div style="text-align: center; padding: 1.5rem; background: linear-gradient(135deg, #f3e8ff 0%, #faf5ff 100%); border-radius: 8px; border-left: 4px solid var(--secondary-color);">
+                <div style="font-size: 2.5rem; color: var(--secondary-color); font-weight: 700; margin-bottom: 0.5rem;">{{ shared_activity|length }}</div>
+                <p style="color: var(--gray-600); font-size: 0.95rem;">Files Received</p>
+            </div>
+            <div style="text-align: center; padding: 1.5rem; background: linear-gradient(135deg, #dcfce7 0%, #dbeafe 100%); border-radius: 8px; border-left: 4px solid var(--success-color);">
+                <div style="font-size: 2.5rem; color: var(--success-color); font-weight: 700; margin-bottom: 0.5rem;">{{ (user_files|length) + (shared_activity|length) }}</div>
+                <p style="color: var(--gray-600); font-size: 0.95rem;">Total Activities</p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

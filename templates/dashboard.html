@@ -1,0 +1,305 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard - Secure File Encryption{% endblock %}
+
+{% block content %}
+<div class="dashboard">
+    <div class="dashboard-header">
+        <h2>📊 File Management Dashboard</h2>
+        <p style="color: var(--gray-600); margin-top: 0.5rem;">Securely upload, manage, and share your encrypted files</p>
+    </div>
+
+    <!-- Quick Stats -->
+    <div class="stats-grid">
+        <div class="stat-card">
+            <div class="stat-icon">📁</div>
+            <div class="stat-label">Total Files</div>
+            <div class="stat-value">{{ user_files|length }}</div>
+            <div class="stat-trend">Your encrypted files</div>
+        </div>
+
+        <div class="stat-card">
+            <div class="stat-icon">👥</div>
+            <div class="stat-label">Files Shared</div>
+            <div class="stat-value">{{ shared_files|length }}</div>
+            <div class="stat-trend">Shared with you</div>
+        </div>
+
+        <div class="stat-card">
+            <div class="stat-icon">💾</div>
+            <div class="stat-label">Total Size</div>
+            <div class="stat-value" id="totalSize">0 MB</div>
+            <div class="stat-trend" id="sizeInfo">Calculating...</div>
+        </div>
+
+        <div class="stat-card">
+            <div class="stat-icon">🔐</div>
+            <div class="stat-label">Security</div>
+            <div class="stat-value" style="color: var(--success-color);">✓</div>
+            <div class="stat-trend">All files encrypted</div>
+        </div>
+    </div>
+
+    <!-- File Upload Section -->
+    <div class="upload-section">
+        <h3>☁️ Upload and Encrypt Files</h3>
+        <form id="uploadForm" class="upload-form">
+            <div class="file-input-wrapper">
+                <input type="file" id="fileInput" multiple required>
+                <label for="fileInput" class="file-label">Choose Files to Encrypt</label>
+            </div>
+            <button type="submit" class="btn btn-primary">⚡ Upload & Encrypt</button>
+            <div id="uploadProgress" class="progress-bar" style="display: none;">
+                <div class="progress-fill"></div>
+            </div>
+            <div id="uploadStatus" class="status-message" style="display: none;"></div>
+        </form>
+    </div>
+
+    <!-- My Files Section -->
+    <div class="files-section">
+        <h3>🔐 My Encrypted Files <span style="background: var(--primary-color); color: white; border-radius: 20px; padding: 0.25rem 0.75rem; font-size: 0.85rem; margin-left: 0.5rem;">{{ user_files|length }}</span></h3>
+        {% if user_files %}
+            <div class="files-table">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Filename</th>
+                            <th>Size</th>
+                            <th>Uploaded</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for file in user_files %}
+                            <tr class="file-row" data-file-id="{{ file.id }}" data-file-size="{{ file.file_size }}">
+                                <td>
+                                    <span class="file-name" title="Original: {{ file.original_filename }}">{{ file.filename }}</span>
+                                </td>
+                                <td><strong>{{ "%.2f"|format(file.file_size / 1024) }} KB</strong></td>
+                                <td>{{ file.created_at.strftime('%b %d, %Y') }}<br><small style="color: var(--gray-500);">{{ file.created_at.strftime('%H:%M') }}</small></td>
+                                <td class="actions">
+                                    <div class="action-buttons">
+                                        <a href="{{ url_for('download', file_id=file.id) }}" class="btn btn-download" title="Download and decrypt the file">📥 Decrypt</a>
+                                        <a href="{{ url_for('download_encrypted', file_id=file.id) }}" class="btn btn-encrypted" title="Download encrypted file">🔒 Encrypted</a>
+                                        <button type="button" class="btn btn-share" onclick="showShareModal({{ file.id }})" title="Share with others">👥 Share</button>
+                                        <button type="button" class="btn btn-delete" onclick="deleteFile({{ file.id }})" title="Delete file">🗑️ Delete</button>
+                                    </div>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <p class="empty-message">📁 No files uploaded yet. Upload a file to get started!</p>
+        {% endif %}
+    </div>
+
+    <!-- Shared Files Section -->
+    {% if shared_files %}
+        <div class="files-section">
+            <h3>🔗 Files Shared With Me <span style="background: var(--secondary-color); color: white; border-radius: 20px; padding: 0.25rem 0.75rem; font-size: 0.85rem; margin-left: 0.5rem;">{{ shared_files|length }}</span></h3>
+            <div class="files-table">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Filename</th>
+                            <th>Owner</th>
+                            <th>Size</th>
+                            <th>Shared On</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for file in shared_files %}
+                            <tr class="file-row">
+                                <td>
+                                    <span class="file-name" title="Original: {{ file.original_filename }}">{{ file.filename }}</span>
+                                </td>
+                                <td><strong>{{ file.owner.username }}</strong></td>
+                                <td>{{ "%.2f"|format(file.file_size / 1024) }} KB</td>
+                                <td>
+                                    {% set share = file.shares|selectattr('shared_to_user_id', 'equalto', current_user.id)|first %}
+                                    {{ share.shared_at.strftime('%b %d, %Y') }}<br><small style="color: var(--gray-500);">{{ share.shared_at.strftime('%H:%M') if share else 'N/A' }}</small>
+                                </td>
+                                <td class="actions">
+                                    <a href="{{ url_for('download', file_id=file.id) }}" class="btn btn-download">📥 Download</a>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    {% endif %}
+</div>
+
+<!-- Share Modal -->
+<div id="shareModal" class="modal" style="display: none;">
+    <div class="modal-content">
+        <span class="close-btn" onclick="closeShareModal()">&times;</span>
+        <h3>🔗 Share File</h3>
+        <form id="shareForm" onsubmit="shareFile(event)">
+            <div class="form-group">
+                <label for="shareUsername">👤 Share with (Username):</label>
+                <input type="text" id="shareUsername" required placeholder="Enter username" autocomplete="off">
+            </div>
+            <div class="form-group">
+                <label for="accessLevel">🔑 Access Level:</label>
+                <select id="accessLevel">
+                    <option value="view">👁️ View Only</option>
+                    <option value="download">📥 Download</option>
+                </select>
+            </div>
+            <div id="shareList" style="margin-top: 1.5rem;"></div>
+            <button type="submit" class="btn btn-primary" style="width: 100%; margin-top: 1rem;">✓ Share File</button>
+        </form>
+    </div>
+</div>
+
+<script>
+let currentFileIdForShare = null;
+
+function showShareModal(fileId) {
+    currentFileIdForShare = fileId;
+    const modal = document.getElementById('shareModal');
+    modal.style.display = 'flex';
+    modal.style.animation = 'fadeIn 0.3s ease-out';
+    loadShareList(fileId);
+    document.getElementById('shareUsername').focus();
+}
+
+function closeShareModal() {
+    const modal = document.getElementById('shareModal');
+    modal.style.display = 'none';
+    currentFileIdForShare = null;
+    document.getElementById('shareForm').reset();
+}
+
+// Close modal when clicking outside
+document.addEventListener('click', function(event) {
+    const modal = document.getElementById('shareModal');
+    if (event.target === modal) {
+        closeShareModal();
+    }
+});
+
+function loadShareList(fileId) {
+    fetch(`/shares/${fileId}`)
+        .then(response => response.json())
+        .then(data => {
+            const shareList = document.getElementById('shareList');
+            if (data.length > 0) {
+                let html = '<h4 style="margin-bottom: 1rem; color: var(--gray-700);">👥 Currently Shared With:</h4><ul>';
+                data.forEach(share => {
+                    html += `<li>
+                        <span>${share.username} <span style="color: var(--gray-500); font-size: 0.85rem;">(${share.access_level})</span></span>
+                        <button type="button" class="btn btn-delete btn-small" onclick="unshareFile(${share.id})">Remove</button>
+                    </li>`;
+                });
+                html += '</ul>';
+                shareList.innerHTML = html;
+            } else {
+                shareList.innerHTML = '<p style="color: var(--gray-500); font-style: italic;">Not shared with anyone yet</p>';
+            }
+        })
+        .catch(error => {
+            console.error('Error loading shares:', error);
+            showToast('Failed to load share list', 'error');
+        });
+}
+
+function shareFile(event) {
+    event.preventDefault();
+    const username = document.getElementById('shareUsername').value.trim();
+    const accessLevel = document.getElementById('accessLevel').value;
+
+    if (!username) {
+        showToast('Please enter a username', 'warning');
+        return;
+    }
+
+    fetch(`/share/${currentFileIdForShare}`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+            username: username,
+            access_level: accessLevel
+        })
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            showToast(data.message, 'success');
+            document.getElementById('shareUsername').value = '';
+            loadShareList(currentFileIdForShare);
+        } else {
+            showToast('Error: ' + data.error, 'error');
+        }
+    })
+    .catch(error => {
+        console.error('Share error:', error);
+        showToast('Failed to share file', 'error');
+    });
+}
+
+function unshareFile(shareId) {
+    if (confirm('Remove this share?')) {
+        fetch(`/unshare/${shareId}`, {
+            method: 'POST'
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                showToast('Share removed successfully', 'success');
+                loadShareList(currentFileIdForShare);
+            } else {
+                showToast('Error: ' + data.error, 'error');
+            }
+        })
+        .catch(error => {
+            console.error('Unshare error:', error);
+            showToast('Failed to remove share', 'error');
+        });
+    }
+}
+
+function deleteFile(fileId) {
+    if (confirm('⚠️ Are you sure you want to delete this file? This action cannot be undone.')) {
+        fetch(`/delete/${fileId}`, {
+            method: 'POST'
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                showToast('File deleted successfully', 'success');
+                setTimeout(() => location.reload(), 1000);
+            } else {
+                showToast('Error: ' + data.error, 'error');
+            }
+        })
+        .catch(error => {
+            console.error('Delete error:', error);
+            showToast('Failed to delete file', 'error');
+        });
+    }
+}
+
+// Calculate total file size on dashboard load
+document.addEventListener('DOMContentLoaded', function() {
+    const fileSizes = document.querySelectorAll('[data-file-size]');
+    let totalSize = 0;
+    
+    fileSizes.forEach(element => {
+        totalSize += parseInt(element.getAttribute('data-file-size')) || 0;
+    });
+    
+    const totalSizeMB = (totalSize / (1024 * 1024)).toFixed(2);
+    document.getElementById('totalSize').textContent = totalSizeMB + ' MB';
+    document.getElementById('sizeInfo').textContent = 'Out of 100 GB limit';
+});
+</script>
+{% endblock %}
